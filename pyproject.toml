@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Recover lossless PNG crops from iPhone screenshots that Apple Photos re-encoded as JPEG"
 requires-python = ">=3.12"
 dependencies = [
-    "osxphotos>=0.69.4",
+    "osxphotos>=0.78.2",
     "opencv-python-headless>=4.13.0.92",
     "pillow>=12.1.1",
     "pyyaml>=6.0.3",

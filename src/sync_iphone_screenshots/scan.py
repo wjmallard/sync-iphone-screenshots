@@ -208,15 +208,21 @@ def _export_original(photo, output_path: Path) -> bool:
     """Export an unedited photo directly to the output path. Returns False on failure."""
     filename = output_path.stem + output_path.suffix
     use_photos = photo.path is None
-    with _export_lock:
-        exported = photo.export(
-            str(output_path.parent), filename=filename,
-            sidecar_json=True, use_photos_export=use_photos,
-        )
-    if not exported:
+    try:
+        with _export_lock:
+            photo.export(
+                str(output_path.parent),
+                filename=filename,
+                sidecar_json=True,
+                use_photos_export=use_photos,
+            )
+    except FileNotFoundError as exc:
+        # osxphotos raises this when nothing was exported (file missing, or Photos export failed)
         log.warning(
-            "Export failed for %s (%s), skipping",
-            photo.uuid, photo.original_filename,
+            "Export failed for %s (%s), skipping: %s",
+            photo.uuid,
+            photo.original_filename,
+            exc,
         )
         return False
     log.debug("Exported original %s -> %s", photo.original_filename, output_path.name)
@@ -224,7 +230,10 @@ def _export_original(photo, output_path: Path) -> bool:
 
 
 def _export_uncooked(photo, output_path: Path) -> bool:
-    """Export a lossless crop from an edited screenshot. Returns False if match fails."""
+    """Export a lossless crop from an edited screenshot. Returns False if match fails.
+
+    Raises FileNotFoundError (from osxphotos) if the original or edited version can't be exported.
+    """
     filename = output_path.stem + output_path.suffix
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -238,12 +247,6 @@ def _export_uncooked(photo, output_path: Path) -> bool:
             with _export_lock:
                 orig_exports = photo.export(tmpdir, sidecar_json=True)
             edit_exports = photo.export(tmpdir, edited=True)
-
-        if not orig_exports or not edit_exports:
-            raise RuntimeError(
-                f"Failed to export {photo.uuid} "
-                f"(original={len(orig_exports or [])}, edited={len(edit_exports or [])})"
-            )
 
         # Use cv2 template matching to locate the JPEG crop within the original PNG
         region = find_crop_region(orig_exports[0], edit_exports[0])
